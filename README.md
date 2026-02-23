@@ -1,117 +1,64 @@
-<!---
-Copyright 2023 The HuggingFace Team. All rights reserved.
+# 使用 DoRA 在常识推理任务上微调 LLaMA
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+本目录包含 DoRA 的 Jittor 实现，用于在 LLaMA-7B 上进行常识推理任务的参数高效微调与评估。
 
-    http://www.apache.org/licenses/LICENSE-2.0
+## 环境配置
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
--->
-
-# Finetuning LLaMA on commonsense reasoning tasks using DoRA
-
-This directory includes the DoRA implementation and guidelines for reproducing the results in our paper.
-
-## Setup
-1. Install dependencies
+1. 安装依赖
 ```bash
 conda create -n dora_llama python=3.10
 conda activate dora_llama
 pip install -r requirements.txt
 ```
 
-## Datasets
-1. Download the complete commonsense datasets from [here](https://github.com/AGI-Edgerunners/LLM-Adapters/tree/main/dataset) and download the commonsense 170k finetuning dataset from [here](https://github.com/AGI-Edgerunners/LLM-Adapters/blob/main/ft-training_set/commonsense_170k.json), then organize the data as follows
+## 数据集
+
+1. 从 [此处](https://github.com/AGI-Edgerunners/LLM-Adapters/tree/main/dataset) 下载完整的常识推理数据集，从 [此处](https://github.com/AGI-Edgerunners/LLM-Adapters/blob/main/ft-training_set/commonsense_170k.json) 下载 170k 微调数据集，然后按如下结构组织文件：(现在已经放好了，不用执行此步)
 ```bash
-# Store the complete commonsense datasets
+# 常识推理评估数据集
 ./dataset
-# rest of the files
+# 其他文件
 ./experiment
 ./peft
-# Finetuning commonsense dataset
+# 微调训练数据
 ./commonsense_170k.json
 ...
 ```
 
-## Code Structure
+## 代码结构
 
-Refer to `./peft/src/peft/tuners/dora.py` for the implementation of DoRA.
+- `./dora.py`：DoRA 适配器的核心实现
+- `./jittor_llama.py`：从零实现的 LLaMA-7B 模型
+- `./finetune.py`：使用 DoRA 微调 LLaMA 的训练主程序
+- `./commonsense_evaluate.py`：微调模型的评估脚本
 
-Refer to `./finetune.py` for finetuning LLaMA using DoRA.
+## 训练与评估
 
-Refer to `./commonsense_evaluate.py` for the evaluation of the finetuned model.
+### 训练（`./llama_7B_Dora.sh`）
 
-## Finetuning and Evaluation
+使用 DoRA 微调 LLaMA-7B。四个参数依次为：LoRA 秩 r、对应的 alpha、模型保存路径、使用的 GPU 编号。
 
-### Finetuning (`./llama_7B_Dora.sh`)
-This file contains the code to finetune LLaMA-7B using DoRA. User can specify different DoRA configuration for finetuning. To be specific, the first argument denotes the rank r, the second argument specifies the corresponding alpha, the third argument indicates the destination for saving the fine-tuned model, and the last argument determines the GPU to use.
- 
-An example could be:
-```
+示例：
+```bash
 sh llama_7B_Dora.sh 32 64 ./finetuned_result/dora_r32 0
 ```
 
-### Finetuning (`./llama_7B_Dora_qkv.sh`)
-This file contains the code to finetune LLaMA-7B using DoRA but with more customizability, that is user can further specify which modules to only finetune the magnitude component of DoRA by changing `--Wdecompose_target_modules`, please refer to Sec. 5.6 in the paper for more details.
+### 评估（`./llama_7B_Dora_eval.sh`）
 
-An example could be:
-```
-sh llama_7B_Dora_qkv.sh 32 64 ./finetuned_result/dora_qkv_r32 0
-```
+在八项常识推理任务（BoolQ、PIQA、SIQA、HellaSwag、WinoGrande、ARC-Easy、ARC-Challenge、OBQA）上评估微调后的模型。第一个参数为 DoRA 权重路径，第二个参数为使用的 GPU 编号。
 
-### Evaluation and DoRA weights
-
-You can directly download the finetuned DoRA weights from [HF](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints) and evaluate them with `llama_7B_Dora_eval.sh` as describe below to reproduce the result reported in the paper.
-
-This file contains the code to evaluate LLaMA-7B finetuned with DoRA on the eight commonsense reasoning tasks. The first argument is the address of the DoRA weight, the second argument specifies where you would like to save the evaluation result, and the last argument determines which GPU to use.
-
-An example could be:
-```
+示例：
+```bash
 sh llama_7B_Dora_eval.sh ./finetuned_result/dora_r32 0
 ```
 
-### Finetuning and Evaluating LLaMA2-7B & LLaMA3-8B 
-This file contains the code to finetune LLaMA2-7B/LLaMA3-8B using DoRA. User can specify different DoRA configuration for finetuning. To be specific, the first argument denotes the rank r, the second argument specifies the corresponding alpha, the third argument indicates the destination for saving the fine-tuned model, and the last argument determines the GPU to use.
-An example could be:
-```
-sh llama2_7B_DoRA_r.sh 32 64 ./finetuned_result/r32_lr2e-4 0
-sh llama3_8B_DoRA_r.sh 32 64 ./finetuned_result/r32_lr1e-4 0
-```
-You can also directly download the finetuned DoRA weights from [HF](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints) and evaluate them with `llama2_7B_Dora_eval.sh` and `llama3_8B_Dora_eval.sh` to reproduce the result reported in the paper.
+## DoRA 权重下载
 
-## Accuracy comparison of LoRA and DoRA with varying ranks for LLaMA-7B on the commonsense reasoning tasks
-| Model                 | r | lr |    BoolQ  |  PIQA  |  SIQA  |  HellaSwag  |  WinoGrande  |  ARC-e  |  ARC-c  |  OBQA  |  Average  |
-|-----------------------|---------|-------|---------|--------|--------|-------------|--------------|---------|---------|--------|-----------|
-| LLaMA-7B-LoRA		  |   4   | 3e-4 |     2.3 | 46.1 |18.3 |19.7| 55.2| 65.4| 51.9 | 57 | 39.5    |
-| LLaMA-7B-LoRA		  |   8   | 3e-4 |    31.3 | 57.0  |  44.0 | 11.8 | 43.3 | 45.7 | 39.2 | 53.8 | 40.7     |
-| LLaMA-7B-LoRA		  |   16  | 3e-4 |   69.9 | 77.8 | 75.1 | 72.1 | 55.8 | 77.1 | 62.2 | 78.0 | 70.9    |
-| LLaMA-7B-LoRA		  |   32  |3e-4 |    67.5  |  80.8  |  78.2  |  83.4  |  80.4   |  78.0   |  62.6   |  79.1  |  76.3     |
-| LLaMA-7B-LoRA		  |   64  |3e-4 |    66.7 | 79.1 | 75.7 | 17.6 | 78.8 | 73.3 | 59.6 | 75.2 | 65.8    |
-| LLaMA-7B-DoRA 	  |  [4](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints/LLama-7B/dora_r4)    | 2e-4 |   51.3 | 42.2 | 77.8 | 25.4 | 78.8 | 78.7 | 62.5 | 78.6 | **61.9**   |
-| LLaMA-7B-DoRA 	  |   [8](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints/LLama-7B/dora_r8)   | 2e-4 |    69.9 | 81.8 | 79.7 | 85.2 | 80.1 | 81.5 | 65.7 | 79.8 | **77.9**   |
-| LLaMA-7B-DoRA		  |  [16](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints/LLama-7B/dora_r16)   | 2e-4 |   70.0 | 82.6 | 79.7 | 83.2 | 80.6 | 80.6 | 65.4 | 77.6 | **77.5**   |
-| LLaMA-7B-DoRA 	  |  [32](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints/LLama-7B/dora_r32)   | 1e-4 |   69.7 | 83.4 | 78.6 | 87.2 | 81.0 | 81.9 | 66.2 | 79.2 | **78.4**   |
-| LLaMA-7B-DoRA		  |  [64](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints/LLama-7B/dora_r64)    | 2e-4 |   70.1 | 82.0 | 75.6 | 85.9 | 79.7 | 79.1 | 63.7 | 78.4 | **76.8**  |
+| 来源 | 链接 | 说明 |
+|------|------|------|
+| 官方（PyTorch 原版） | [HuggingFace](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints) | DoRA 论文作者提供的预训练权重 |
+| Jittor 迁移版 | [夸克网盘](https://pan.quark.cn/s/02bbbbdbef13) | 本项目使用 Jittor 训练得到的 DoRA 权重 |
 
-## Accuracy comparison of LoRA and DoRA for LLaMA2-7B on the commonsense reasoning tasks
-| Model                 | r | lr |    BoolQ  |  PIQA  |  SIQA  |  HellaSwag  |  WinoGrande  |  ARC-e  |  ARC-c  |  OBQA  |  Average  |
-|-----------------------|---------|-------|---------|--------|--------|-------------|--------------|---------|---------|--------|-----------|
-| LLaMA2-7B-LoRA		  |   32  |3e-4 |    69.8 | 79.9| 79.5| 83.6| 82.6| 79.8|64.7| 81.0| 77.6    |
-| LLaMA2-7B-DoRA		  |  [16](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints/LLama2-7B/dora_r16)   | 2e-4 |   72.0 |83.1 |79.9| 89.1 |83.0| 84.5| 71.0 |81.2 |**80.5**  |
-| LLaMA2-7B-DoRA 	  |  [32](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints/LLama2-7B/dora_r32)   | 2e-4 |   71.8 |83.7 |76.0 |89.1 |82.6 |83.7 |68.2| 82.4 |**79.7**   |
-## Accuracy comparison of LoRA and DoRA for LLaMA3-8B on the commonsense reasoning tasks
-| Model                 | r | lr |    BoolQ  |  PIQA  |  SIQA  |  HellaSwag  |  WinoGrande  |  ARC-e  |  ARC-c  |  OBQA  |  Average  |
-|-----------------------|---------|-------|---------|--------|--------|-------------|--------------|---------|---------|--------|-----------|
-| LLaMA3-8B-LoRA		  |   32  |3e-4 |    70.8 |85.2| 79.9| 91.7 |84.3 |84.2| 71.2| 79.0| 80.8    |
-| LLaMA3-8B-DoRA		  |  [16](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints/LLama3-8B/dora_r16)   | 1e-4 |   74.5 |88.8 |80.3| 95.5| 84.7| 90.1| 79.1| 87.2| **85.0**   |
-| LLaMA3-8B-DoRA 	  |  [32](https://huggingface.co/sliuau/DoRA-weights/tree/main/llama_dora_commonsense_checkpoints/LLama3-8B/dora_r32)   | 1e-4 |   74.6| 89.3| 79.9 |95.5| 85.6| 90.5| 80.4 |85.8 |**85.2**  |
-## Acknowledgement
-We greatly appreciate the contributions of two remarkable repositories: [LLM-Adapter](https://github.com/AGI-Edgerunners/LLM-Adapters), [PEFT](https://github.com/huggingface/peft). These projects have significantly benefited our work.
+## 致谢
 
-
+本项目受益于以下开源工作：[LLM-Adapter](https://github.com/AGI-Edgerunners/LLM-Adapters)、[PEFT](https://github.com/huggingface/peft)、[DoRA](https://github.com/NVlabs/DoRA)。
